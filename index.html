@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Remote Viewing · Cosmic Perception Lab</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-database-compat.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;600&family=Space+Mono&display=swap" rel="stylesheet">
+  <style>
+    * { font-family: 'Cormorant Garamond', Georgia, serif; }
+    .mono { font-family: 'Space Mono', monospace; }
+    
+    @keyframes twinkle {
+      0%, 100% { opacity: 0.3; transform: scale(1); }
+      50% { opacity: 1; transform: scale(1.5); }
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes pulse-glow {
+      0%, 100% { filter: drop-shadow(0 0 10px currentColor); opacity: 0.8; }
+      50% { filter: drop-shadow(0 0 30px currentColor); opacity: 1; }
+    }
+    @keyframes shimmer { to { background-position: 200% center; } }
+    @keyframes float {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-10px); }
+    }
+    
+    .orb-outer {
+      background: conic-gradient(from 0deg, #ff006e, #8338ec, #3a86ff, #06ffa5, #ffbe0b, #ff006e);
+      animation: spin 8s linear infinite;
+      filter: blur(1px);
+    }
+    .orb-inner {
+      background: conic-gradient(from 180deg, #3a86ff, #ff006e, #ffbe0b, #06ffa5, #8338ec, #3a86ff);
+      animation: spin 6s linear infinite reverse;
+      filter: blur(2px);
+    }
+    .orb-core {
+      background: radial-gradient(circle, rgba(255,255,255,0.9) 0%, rgba(138,43,226,0.8) 40%, rgba(0,0,0,0.9) 100%);
+      box-shadow: 0 0 60px rgba(138,43,226,0.8), inset 0 0 30px rgba(255,255,255,0.3);
+    }
+    .orb-pupil {
+      background: black;
+      box-shadow: inset 0 0 20px rgba(138,43,226,0.5);
+    }
+    
+    .shimmer-text {
+      background: linear-gradient(to right, #ff006e, #ffbe0b, #06ffa5, #3a86ff, #8338ec, #ff006e);
+      background-size: 200% auto;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: shimmer 3s linear infinite;
+    }
+    
+    .glow-cyan { text-shadow: 0 0 10px #06ffa5, 0 0 20px #06ffa5; }
+    .glow-pink { text-shadow: 0 0 10px #ff006e, 0 0 20px #ff006e; }
+    .glow-yellow { text-shadow: 0 0 10px #ffbe0b, 0 0 20px #ffbe0b; }
+    .glow-purple { text-shadow: 0 0 10px #8338ec, 0 0 20px #8338ec; }
+    
+    .panel {
+      background: linear-gradient(135deg, rgba(139,0,139,0.2) 0%, rgba(0,0,0,0.8) 50%, rgba(0,139,139,0.2) 100%);
+      border: 1px solid;
+      border-image: linear-gradient(to right, #ff006e, #8338ec, #3a86ff, #06ffa5) 1;
+    }
+    
+    .input-cosmic {
+      width: 100%;
+      padding: 12px 16px;
+      background: rgba(0,0,0,0.6);
+      border: 2px solid rgba(255,0,255,0.5);
+      color: #fcd34d;
+      font-family: 'Space Mono', monospace;
+      letter-spacing: 0.1em;
+    }
+    .input-cosmic::placeholder { color: rgba(168,85,247,0.6); }
+    .input-cosmic:focus {
+      outline: none;
+      border-color: #06ffa5;
+      box-shadow: 0 0 20px rgba(6,255,165,0.3);
+    }
+    
+    .btn-cosmic {
+      width: 100%;
+      padding: 12px;
+      background: linear-gradient(to right, #db2777, #7c3aed, #0891b2);
+      color: white;
+      font-weight: bold;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      border: 2px solid rgba(255,255,255,0.2);
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+    .btn-cosmic:hover {
+      box-shadow: 0 0 30px rgba(255,0,255,0.5);
+    }
+    .btn-cosmic:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+    
+    .corner { position: absolute; width: 16px; height: 16px; }
+    .corner-tl { top: 0; left: 0; border-top: 2px solid #06ffa5; border-left: 2px solid #06ffa5; }
+    .corner-tr { top: 0; right: 0; border-top: 2px solid #ff006e; border-right: 2px solid #ff006e; }
+    .corner-bl { bottom: 0; left: 0; border-bottom: 2px solid #ff006e; border-left: 2px solid #ff006e; }
+    .corner-br { bottom: 0; right: 0; border-bottom: 2px solid #06ffa5; border-right: 2px solid #06ffa5; }
+  </style>
+</head>
+<body class="min-h-screen bg-black text-white overflow-x-hidden">
+  <!-- Starfield -->
+  <div id="stars" class="fixed inset-0 pointer-events-none"></div>
+  
+  <!-- Gradient overlays -->
+  <div class="fixed inset-0 bg-gradient-to-b from-purple-900/30 via-transparent to-fuchsia-900/30 pointer-events-none"></div>
+  <div class="fixed inset-0 bg-gradient-to-r from-cyan-900/20 via-transparent to-pink-900/20 pointer-events-none"></div>
+  
+  <div id="app" class="relative z-10"></div>
+
+  <script>
+    // Generate starfield
+    const starsContainer = document.getElementById('stars');
+    for (let i = 0; i < 100; i++) {
+      const star = document.createElement('div');
+      star.className = 'absolute rounded-full';
+      star.style.cssText = `
+        left: ${Math.random() * 100}%;
+        top: ${Math.random() * 100}%;
+        width: ${Math.random() * 3 + 1}px;
+        height: ${Math.random() * 3 + 1}px;
+        background: hsl(${Math.random() * 60 + 280}, 100%, ${Math.random() * 30 + 70}%);
+        animation: twinkle ${Math.random() * 3 + 2}s ease-in-out ${Math.random() * 2}s infinite;
+      `;
+      starsContainer.appendChild(star);
+    }
+
+    // ========== FIREBASE CONFIG ==========
+    // TODO: Replace with your Firebase config!
+    const firebaseConfig = {
+      apiKey: "AIzaSyCXmagxrfAt8XlCMGKIcplz7nYXdksv9Vo",
+      authDomain: "remote-viewing-66d63.firebaseapp.com",
+      databaseURL: "https://remote-viewing-66d63-default-rtdb.firebaseio.com",
+      projectId: "remote-viewing-66d63",
+      storageBucket: "remote-viewing-66d63.firebasestorage.app",
+      messagingSenderId: "505527772423",
+      appId: "1:505527772423:web:f9390929d24748beff51a2"
+    };
+
+    
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+    // =====================================
+
+    // State
+    let state = {
+      view: 'home',
+      sessionCode: '',
+      playerName: '',
+      sessionData: null,
+      myTarget: '',
+      targetLocked: false,
+      impressions: '',
+      proposedTime: '',
+      error: '',
+      loading: false,
+      generatingImage: false,
+      generatedTarget: null,
+      targetMode: 'manual',
+      showProtocol: false
+    };
+
+    // Target generation
+    const targetCategories = [
+      ['a misty waterfall in a jungle', 'sand dunes at sunset', 'an icy glacier', 'a volcanic crater lake'],
+      ['an ancient stone bridge', 'a lighthouse on cliffs', 'a wooden windmill', 'castle ruins'],
+      ['an antique brass compass', 'a blue ceramic vase', 'a vintage typewriter', 'a crystal chandelier'],
+      ['boats in a harbor at dawn', 'a carnival ferris wheel', 'hot air balloons over mountains'],
+      ['spiraling staircase from above', 'light through stained glass', 'frost patterns on window']
+    ];
+    
+    const generateTargetPrompt = () => {
+      const cat = targetCategories[Math.floor(Math.random() * targetCategories.length)];
+      const ex = cat[Math.floor(Math.random() * cat.length)];
+      const moods = ['serene', 'mysterious', 'vibrant', 'ancient', 'ethereal'];
+      return `${moods[Math.floor(Math.random() * moods.length)]} ${ex}`;
+    };
+
+    const generateCode = () => {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      return Array.from({ length: 6 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+    };
+
+    const generateTargetId = () => Math.random().toString(36).substring(2, 10).toUpperCase();
+
+    // Firebase helpers
+    const getSession = async (code) => {
+      const snapshot = await db.ref(`sessions/${code}`).once('value');
+      return snapshot.val();
+    };
+
+    const saveSession = async (code, data) => {
+      await db.ref(`sessions/${code}`).set(data);
+    };
+
+    const subscribeToSession = (code, callback) => {
+      db.ref(`sessions/${code}`).on('value', (snapshot) => {
+        callback(snapshot.val());
+      });
+    };
+
+    // Actions
+    const createSession = async () => {
+      if (!state.playerName.trim()) {
+        state.error = 'Please enter your name';
+        render();
+        return;
+      }
+      state.loading = true;
+      render();
+      
+      const code = generateCode();
+      const data = {
+        code,
+        createdAt: Date.now(),
+        players: {
+          [state.playerName]: { 
+            name: state.playerName, 
+            target: null, 
+            targetId: null, 
+            locked: false, 
+            impressions: null,
+            timeConfirmed: false
+          }
+        },
+        proposedTime: null,
+        proposedBy: null,
+        sessionTime: null,
+        phase: 'setup'
+      };
+      
+      await saveSession(code, data);
+      state.sessionCode = code;
+      state.sessionData = data;
+      state.loading = false;
+      state.view = 'session';
+      
+      subscribeToSession(code, (data) => {
+        state.sessionData = data;
+        if (data?.players[state.playerName]?.locked) state.targetLocked = true;
+        render();
+      });
+      
+      render();
+    };
+
+    const joinSession = async (code) => {
+      if (!state.playerName.trim()) {
+        state.error = 'Please enter your name';
+        render();
+        return;
+      }
+      state.loading = true;
+      render();
+      
+      const data = await getSession(code.toUpperCase());
+      if (!data) {
+        state.error = 'Session not found in the cosmos';
+        state.loading = false;
+        render();
+        return;
+      }
+      
+      if (Object.keys(data.players).length >= 2 && !data.players[state.playerName]) {
+        state.error = 'This dimension is full';
+        state.loading = false;
+        render();
+        return;
+      }
+      
+      if (!data.players[state.playerName]) {
+        data.players[state.playerName] = { 
+          name: state.playerName, 
+          target: null, 
+          targetId: null, 
+          locked: false, 
+          impressions: null,
+          timeConfirmed: false
+        };
+        await saveSession(code.toUpperCase(), data);
+      }
+      
+      state.sessionCode = code.toUpperCase();
+      state.sessionData = data;
+      state.loading = false;
+      state.view = 'session';
+      
+      subscribeToSession(code.toUpperCase(), (data) => {
+        state.sessionData = data;
+        if (data?.players[state.playerName]?.locked) state.targetLocked = true;
+        render();
+      });
+      
+      render();
+    };
+
+    const lockTarget = async () => {
+      if (!state.myTarget.trim()) {
+        state.error = 'Please describe your vision';
+        render();
+        return;
+      }
+      
+      const data = state.sessionData;
+      data.players[state.playerName].target = state.myTarget;
+      data.players[state.playerName].targetId = generateTargetId();
+      data.players[state.playerName].locked = true;
+      await saveSession(state.sessionCode, data);
+      state.targetLocked = true;
+      render();
+    };
+
+    const proposeTime = async () => {
+      if (!state.proposedTime) return;
+      const data = state.sessionData;
+      data.proposedTime = state.proposedTime;
+      data.proposedBy = state.playerName;
+      data.players[state.playerName].timeConfirmed = true;
+      await saveSession(state.sessionCode, data);
+      render();
+    };
+
+    const confirmTime = async () => {
+      const data = state.sessionData;
+      data.players[state.playerName].timeConfirmed = true;
+      const allConfirmed = Object.values(data.players).every(p => p.timeConfirmed);
+      if (allConfirmed) {
+        data.sessionTime = data.proposedTime;
+        data.phase = 'scheduled';
+      }
+      await saveSession(state.sessionCode, data);
+      render();
+    };
+
+    const startViewing = async () => {
+      const data = state.sessionData;
+      data.phase = 'viewing';
+      await saveSession(state.sessionCode, data);
+      render();
+    };
+
+    const submitImpressions = async () => {
+      const data = state.sessionData;
+      data.players[state.playerName].impressions = state.impressions;
+      const allSubmitted = Object.values(data.players).every(p => p.impressions);
+      if (allSubmitted) data.phase = 'reveal';
+      await saveSession(state.sessionCode, data);
+      render();
+    };
+
+    const revealTargets = async () => {
+      const data = state.sessionData;
+      data.phase = 'revealed';
+      await saveSession(state.sessionCode, data);
+      render();
+    };
+
+    const resetSession = () => {
+      state = {
+        view: 'home',
+        sessionCode: '',
+        playerName: '',
+        sessionData: null,
+        myTarget: '',
+        targetLocked: false,
+        impressions: '',
+        proposedTime: '',
+        error: '',
+        loading: false,
+        generatingImage: false,
+        generatedTarget: null,
+        targetMode: 'manual',
+        showProtocol: false
+      };
+      render();
+    };
+
+    const generateRandomTarget = async () => {
+      state.generatingImage = true;
+      state.error = '';
+      render();
+      
+      // Simple random description (no API needed)
+      const prompts = [
+        "A serene Japanese garden with a curved wooden bridge over a koi pond, morning mist rising from the water, cherry blossoms floating gently down.",
+        "An ancient lighthouse perched on dramatic coastal cliffs, waves crashing below, golden sunset light streaming through storm clouds.",
+        "A mysterious spiral staircase viewed from above, wrought iron railings casting geometric shadows, warm amber light glowing from below.",
+        "A vibrant hot air balloon festival at dawn, dozens of colorful balloons rising against snow-capped mountains, frost on the grass.",
+        "An antique brass compass lying on a weathered nautical map, candlelight flickering, aged leather journal open beside it.",
+        "A carnival ferris wheel at twilight, neon lights reflected in rain puddles, cotton candy colors against deep blue sky.",
+        "Frost patterns on a window pane, intricate crystalline formations, warm golden light from inside creating a soft glow.",
+        "A field of lavender stretching to the horizon, a solitary stone cottage, dramatic purple thunderclouds gathering overhead.",
+        "Light streaming through stained glass windows in an ancient cathedral, dust motes floating in colored beams, stone floors worn smooth.",
+        "A volcanic crater lake of impossible turquoise blue, steam rising from hot springs, black volcanic rock framing the scene."
+      ];
+      
+      state.generatedTarget = {
+        description: prompts[Math.floor(Math.random() * prompts.length)]
+      };
+      state.myTarget = state.generatedTarget.description;
+      state.targetMode = 'generated';
+      state.generatingImage = false;
+      render();
+    };
+
+    // Render
+    function render() {
+      const app = document.getElementById('app');
+      const players = state.sessionData ? Object.values(state.sessionData.players) : [];
+      const otherPlayer = players.find(p => p.name !== state.playerName);
+      const myData = state.sessionData?.players[state.playerName];
+      const bothLocked = players.length === 2 && players.every(p => p.locked);
+      
+      if (state.view === 'home') {
+        app.innerHTML = `
+          <div class="max-w-md mx-auto pt-12 px-6 pb-12">
+            <div class="text-center mb-12">
+              <!-- Orb -->
+              <div class="relative mx-auto mb-6" style="width: 160px; height: 160px;">
+                <div class="absolute inset-0 rounded-full orb-outer"></div>
+                <div class="absolute rounded-full orb-inner" style="inset: 10%;"></div>
+                <div class="absolute rounded-full orb-core" style="inset: 25%;"></div>
+                <div class="absolute rounded-full orb-pupil" style="inset: 40%;"></div>
+              </div>
+              <h1 class="text-4xl font-semibold tracking-widest mb-2 shimmer-text">REMOTE VIEWING</h1>
+              <p class="text-lg tracking-[0.3em] uppercase glow-cyan">✧ Cosmic Perception Lab ✧</p>
+            </div>
+
+            <div class="space-y-4 mb-6">
+              <input
+                type="text"
+                placeholder="Enter your Earth name..."
+                value="${state.playerName}"
+                class="input-cosmic"
+                oninput="state.playerName = this.value; state.error = '';"
+              />
+            </div>
+
+            ${state.error ? `<p class="text-pink-400 text-center mb-4 glow-pink">⚠ ${state.error} ⚠</p>` : ''}
+
+            <div class="space-y-4">
+              <button onclick="createSession()" ${state.loading ? 'disabled' : ''} class="btn-cosmic">
+                ${state.loading ? '◈ Manifesting... ◈' : '◈ Create New Dimension ◈'}
+              </button>
+
+              <div class="flex items-center gap-4 text-purple-400 text-sm py-2">
+                <div class="flex-1 h-px bg-gradient-to-r from-transparent via-purple-500 to-transparent"></div>
+                <span class="tracking-widest">OR TUNE IN</span>
+                <div class="flex-1 h-px bg-gradient-to-r from-transparent via-purple-500 to-transparent"></div>
+              </div>
+
+              <div class="flex gap-2">
+                <input
+                  type="text"
+                  id="joinCode"
+                  placeholder="CODE"
+                  class="input-cosmic flex-1 text-center tracking-[0.5em] uppercase"
+                  maxlength="6"
+                />
+                <button onclick="joinSession(document.getElementById('joinCode').value)" ${state.loading ? 'disabled' : ''} 
+                  class="px-6 py-3 bg-gradient-to-b from-cyan-600 to-purple-700 font-bold tracking-wider border-2 border-cyan-400/30 hover:shadow-[0_0_20px_rgba(0,255,255,0.4)] transition-all cursor-pointer">
+                  ENTER
+                </button>
+              </div>
+            </div>
+
+            <div class="mt-16 p-6 panel relative">
+              <div class="corner corner-tl"></div>
+              <div class="corner corner-tr"></div>
+              <div class="corner corner-bl"></div>
+              <div class="corner corner-br"></div>
+              <h2 class="text-xl font-semibold mb-3 text-center tracking-widest glow-yellow">☽ THE PROTOCOL ☾</h2>
+              <ol class="text-sm space-y-3 text-purple-200">
+                <li class="flex gap-3"><span class="text-cyan-400">①</span>Establish psychic link via session code</li>
+                <li class="flex gap-3"><span class="text-fuchsia-400">②</span>Each voyager seals a target in their astral envelope</li>
+                <li class="flex gap-3"><span class="text-amber-400">③</span>Synchronize your viewing across space and time</li>
+                <li class="flex gap-3"><span class="text-green-400">④</span>Open your third eye and receive transmissions</li>
+                <li class="flex gap-3"><span class="text-pink-400">⑤</span>Record your visions and reveal the truth</li>
+              </ol>
+            </div>
+          </div>
+        `;
+      } else if (state.view === 'session') {
+        let content = '';
+        
+        // Header
+        content += `
+          <div class="flex items-center justify-between mb-8 pb-4" style="border-bottom: 1px solid; border-image: linear-gradient(to right, transparent, #8338ec, transparent) 1;">
+            <div>
+              <p class="text-xs tracking-[0.3em] text-purple-400 uppercase">Dimension</p>
+              <div class="flex items-center gap-2">
+                <span class="text-2xl mono tracking-[0.5em] glow-cyan">${state.sessionCode}</span>
+                <button onclick="navigator.clipboard.writeText('${state.sessionCode}'); this.textContent = '✓'; setTimeout(() => this.textContent = '⧉', 2000);" 
+                  class="text-purple-400 hover:text-cyan-400 text-sm transition-colors cursor-pointer">⧉</button>
+              </div>
+            </div>
+            <div class="text-right">
+              <p class="text-xs tracking-[0.3em] text-purple-400 uppercase">Voyagers</p>
+              <p class="text-lg glow-yellow">${players.map(p => p.name).join(' ⟡ ') || state.playerName}</p>
+            </div>
+          </div>
+        `;
+
+        // Waiting for partner
+        if (players.length < 2) {
+          content += `
+            <div class="relative p-8 text-center mb-6" style="background: radial-gradient(ellipse at center, rgba(138,43,226,0.2) 0%, transparent 70%); border: 2px dashed rgba(138,43,226,0.5);">
+              <div class="text-6xl mb-4" style="animation: pulse-glow 2s ease-in-out infinite; color: #8338ec;">◎</div>
+              <p class="text-xl mb-2 text-purple-200">Awaiting fellow traveler...</p>
+              <p class="text-purple-400 text-sm">Transmit this frequency: <span class="mono text-cyan-400">${state.sessionCode}</span></p>
+            </div>
+          `;
+        }
+
+        // Target Selection
+        if (players.length === 2 && !bothLocked) {
+          content += `
+            <div class="relative p-6 mb-6" style="background: linear-gradient(135deg, rgba(255,0,110,0.1) 0%, rgba(0,0,0,0.9) 50%, rgba(0,255,165,0.1) 100%); border: 2px solid rgba(255,0,110,0.4);">
+              <h2 class="text-xl font-semibold mb-4 flex items-center gap-3 tracking-wider glow-pink">
+                <span>✉</span> SEAL YOUR TRANSMISSION
+              </h2>
+          `;
+          
+          if (!state.targetLocked) {
+            content += `
+              <p class="text-purple-300 text-sm mb-4">
+                Focus on your target. It may be an image before you, a distant location, or an object.
+              </p>
+              
+              <div class="flex gap-2 mb-4">
+                <button onclick="state.targetMode = 'manual'; state.generatedTarget = null; state.myTarget = ''; render();"
+                  class="flex-1 py-2 px-4 text-sm tracking-wider transition-all cursor-pointer
+                  ${state.targetMode === 'manual' ? 'bg-fuchsia-600/50 border-2 border-fuchsia-400 text-fuchsia-200' : 'bg-black/30 border-2 border-purple-800/50 text-purple-500'}">
+                  ✎ DESCRIBE MY OWN
+                </button>
+                <button onclick="state.targetMode = 'generated'; render();"
+                  class="flex-1 py-2 px-4 text-sm tracking-wider transition-all cursor-pointer
+                  ${state.targetMode === 'generated' ? 'bg-cyan-600/50 border-2 border-cyan-400 text-cyan-200' : 'bg-black/30 border-2 border-purple-800/50 text-purple-500'}">
+                  ✧ COSMIC GENERATOR
+                </button>
+              </div>
+            `;
+            
+            if (state.targetMode === 'manual') {
+              content += `
+                <textarea
+                  placeholder="Describe your vision in detail..."
+                  class="input-cosmic h-32 resize-none"
+                  oninput="state.myTarget = this.value;"
+                >${state.myTarget}</textarea>
+              `;
+            } else {
+              if (!state.generatedTarget) {
+                content += `
+                  <div class="text-center py-8" style="background: radial-gradient(ellipse at center, rgba(0,255,255,0.1) 0%, transparent 70%); border: 2px dashed rgba(0,255,255,0.3);">
+                    <p class="text-purple-300 text-sm mb-4">Let the cosmos choose a target for you.</p>
+                    <button onclick="generateRandomTarget()" ${state.generatingImage ? 'disabled' : ''}
+                      class="px-6 py-3 bg-gradient-to-r from-cyan-600 via-purple-600 to-fuchsia-600 text-white font-bold tracking-wider border border-cyan-400/30 cursor-pointer">
+                      ${state.generatingImage ? '◐ CHANNELING...' : '◈ GENERATE COSMIC TARGET ◈'}
+                    </button>
+                  </div>
+                `;
+              } else {
+                content += `
+                  <div class="p-4" style="background: linear-gradient(135deg, rgba(0,255,255,0.1) 0%, rgba(138,43,226,0.1) 100%); border: 1px solid rgba(0,255,255,0.3);">
+                    <p class="text-xs tracking-widest text-cyan-500 mb-2">YOUR COSMIC TARGET:</p>
+                    <p class="text-amber-200">${state.generatedTarget.description}</p>
+                    <button onclick="generateRandomTarget()" class="mt-3 text-purple-500 text-sm hover:text-purple-300 cursor-pointer">
+                      ${state.generatingImage ? '◐ CHANNELING...' : '↻ REGENERATE'}
+                    </button>
+                  </div>
+                `;
+              }
+            }
+            
+            content += `
+              ${state.error ? `<p class="text-pink-400 text-sm mt-2">${state.error}</p>` : ''}
+              <button onclick="lockTarget()" ${!state.myTarget.trim() ? 'disabled' : ''} class="btn-cosmic mt-4">
+                ⬡ SEAL IN ASTRAL ENVELOPE ⬡
+              </button>
+            `;
+          } else {
+            content += `
+              <div class="text-center py-4">
+                <div class="text-4xl mb-2 glow-cyan" style="color: #06ffa5;">⬡</div>
+                <p class="text-green-400">TRANSMISSION SEALED</p>
+                <p class="text-purple-500 text-sm mt-1 mono">FREQ: ${myData?.targetId}</p>
+              </div>
+            `;
+          }
+          
+          content += `</div>`;
+          
+          // Status boxes
+          content += `<div class="flex gap-4 mb-6">`;
+          players.forEach(p => {
+            content += `
+              <div class="flex-1 p-4 text-center" style="background: linear-gradient(to bottom, ${p.locked ? 'rgba(6,255,165,0.2)' : 'rgba(138,43,226,0.2)'}, transparent); border-top: 3px solid ${p.locked ? '#06ffa5' : '#8338ec'};">
+                <p class="font-semibold tracking-wider">${p.name}</p>
+                <p class="text-xs tracking-widest mt-1" style="color: ${p.locked ? '#06ffa5' : '#8338ec'};">
+                  ${p.locked ? '◈ SEALED ◈' : '◌ FOCUSING... ◌'}
+                </p>
+              </div>
+            `;
+          });
+          content += `</div>`;
+        }
+
+        // Time Synchronization
+        if (bothLocked && state.sessionData?.phase === 'setup') {
+          content += `
+            <div class="relative p-6 mb-6" style="background: linear-gradient(135deg, rgba(0,255,255,0.1) 0%, rgba(0,0,0,0.9) 50%, rgba(255,190,11,0.1) 100%); border: 2px solid rgba(0,255,255,0.4);">
+              <h2 class="text-xl font-semibold mb-4 flex items-center gap-3 tracking-wider" style="color: #00ffff; text-shadow: 0 0 15px #00ffff;">
+                <span>⏱</span> SYNCHRONIZE COORDINATES
+              </h2>
+          `;
+          
+          if (!state.sessionData.proposedTime) {
+            content += `
+              <p class="text-purple-300 text-sm mb-4">Both transmissions sealed. Align your temporal coordinates.</p>
+              <input type="datetime-local" class="input-cosmic" onchange="state.proposedTime = this.value;" />
+              <button onclick="proposeTime()" ${!state.proposedTime ? 'disabled' : ''} class="btn-cosmic mt-4">
+                ⧫ PROPOSE TIME ⧫
+              </button>
+            `;
+          } else if (!myData?.timeConfirmed) {
+            content += `
+              <div class="text-center">
+                <p class="text-purple-300 text-sm mb-2"><span class="text-yellow-400">${state.sessionData.proposedBy}</span> proposes:</p>
+                <p class="text-2xl mono mb-6 glow-yellow">${new Date(state.sessionData.proposedTime).toLocaleString()}</p>
+                <button onclick="confirmTime()" class="btn-cosmic">◈ CONFIRM TIME ◈</button>
+              </div>
+            `;
+          } else {
+            content += `
+              <div class="text-center">
+                <p class="text-lg mb-2 glow-cyan">TIME CONFIRMED</p>
+                <p class="text-2xl mono mb-4 glow-yellow">${new Date(state.sessionData.proposedTime).toLocaleString()}</p>
+                <p class="text-purple-400 text-sm" style="animation: pulse-glow 2s infinite;">Awaiting partner confirmation...</p>
+              </div>
+            `;
+          }
+          
+          content += `</div>`;
+          
+          // Confirmation status
+          content += `<div class="flex gap-4 mb-6">`;
+          players.forEach(p => {
+            content += `
+              <div class="flex-1 p-4 text-center" style="background: linear-gradient(to bottom, ${p.timeConfirmed ? 'rgba(6,255,165,0.2)' : 'rgba(138,43,226,0.2)'}, transparent); border-top: 3px solid ${p.timeConfirmed ? '#06ffa5' : '#8338ec'};">
+                <p class="font-semibold tracking-wider">${p.name}</p>
+                <p class="text-xs tracking-widest mt-1" style="color: ${p.timeConfirmed ? '#06ffa5' : '#ffbe0b'};">
+                  ${p.timeConfirmed ? '◈ CONFIRMED ◈' : '◌ PENDING ◌'}
+                </p>
+              </div>
+            `;
+          });
+          content += `</div>`;
+        }
+
+        // Scheduled - Ready to view
+        if (state.sessionData?.phase === 'scheduled') {
+          content += `
+            <div class="relative p-8 text-center mb-6" style="background: radial-gradient(ellipse at center, rgba(255,190,11,0.15) 0%, transparent 70%); border: 2px solid rgba(255,190,11,0.4);">
+              <div class="text-5xl mb-4 glow-yellow" style="color: #ffbe0b;">☉</div>
+              <h2 class="text-2xl tracking-wider mb-3 glow-yellow">COORDINATES LOCKED</h2>
+              <p class="text-3xl mono tracking-wider glow-cyan">${new Date(state.sessionData.sessionTime).toLocaleString()}</p>
+              <p class="text-purple-400 text-sm mt-4">When the moment arrives, initiate viewing together</p>
+              <button onclick="startViewing()" class="btn-cosmic mt-6" style="max-width: 280px; margin: 0 auto;">
+                ◉ INITIATE VIEWING ◉
+              </button>
+            </div>
+            
+            <button onclick="state.showProtocol = !state.showProtocol; render();" 
+              class="w-full py-2 border border-fuchsia-900/50 text-fuchsia-600 text-xs tracking-widest hover:border-fuchsia-600 transition-all cursor-pointer mb-4">
+              ${state.showProtocol ? '▼ HIDE PROTOCOL' : '▶ VIEW PROTOCOL'}
+            </button>
+          `;
+          
+          if (state.showProtocol) {
+            content += `
+              <div class="p-6 mb-6" style="background: linear-gradient(to bottom, rgba(138,43,226,0.2), rgba(0,0,0,0.95)); border: 1px solid rgba(138,43,226,0.4);">
+                <h3 class="text-lg font-semibold mb-4 text-center tracking-[0.3em] text-purple-300">☽ VIEWING PROTOCOL ☾</h3>
+                <div class="space-y-5 text-sm">
+                  <div class="pl-4" style="border-left: 2px solid #ff006e;">
+                    <p class="font-semibold text-pink-400 mb-2 tracking-wider">PREPARATION · 5 MINUTES BEFORE</p>
+                    <ul class="text-purple-300 space-y-1">
+                      <li>• Find a space of solitude and stillness</li>
+                      <li>• Prepare paper and pen for sketching</li>
+                      <li>• Silence all devices</li>
+                      <li>• Breathe deeply, release earthly concerns</li>
+                    </ul>
+                  </div>
+                  <div class="pl-4" style="border-left: 2px solid #8338ec;">
+                    <p class="font-semibold text-purple-400 mb-2 tracking-wider">OPENING · 2 MINUTES</p>
+                    <ul class="text-purple-300 space-y-1">
+                      <li>• Close your eyes, open your inner sight</li>
+                      <li>• Set intention: "I shall perceive across the void"</li>
+                      <li>• Focus upon target: <span class="text-cyan-400 mono">${otherPlayer?.targetId || '...'}</span></li>
+                    </ul>
+                  </div>
+                  <div class="pl-4" style="border-left: 2px solid #3a86ff;">
+                    <p class="font-semibold text-blue-400 mb-2 tracking-wider">VIEWING · 10-15 MINUTES</p>
+                    <ul class="text-purple-300 space-y-1">
+                      <li>• Let impressions flow naturally</li>
+                      <li>• Note: colors, shapes, textures, emotions</li>
+                      <li>• Sketch any visual impressions</li>
+                      <li>• Describe qualities, not objects</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            `;
+          }
+        }
+
+        // Viewing Phase
+        if (state.sessionData?.phase === 'viewing') {
+          content += `
+            <div class="relative p-8 text-center mb-6 overflow-hidden" style="background: radial-gradient(ellipse at center, rgba(138,43,226,0.3) 0%, rgba(0,0,0,0.95) 70%); border: 2px solid #8338ec; box-shadow: 0 0 50px rgba(138,43,226,0.3);">
+              <div class="relative mx-auto mb-4" style="width: 100px; height: 100px;">
+                <div class="absolute inset-0 rounded-full orb-outer"></div>
+                <div class="absolute rounded-full orb-inner" style="inset: 10%;"></div>
+                <div class="absolute rounded-full orb-core" style="inset: 25%;"></div>
+                <div class="absolute rounded-full orb-pupil" style="inset: 40%;"></div>
+              </div>
+              <h2 class="text-2xl tracking-[0.2em] mb-2 glow-purple">VIEWING IN PROGRESS</h2>
+              <p class="text-xl mono glow-cyan">TARGET: ${otherPlayer?.targetId}</p>
+            </div>
+            
+            <div class="relative p-6 mb-6" style="background: linear-gradient(135deg, rgba(0,0,0,0.9) 0%, rgba(138,43,226,0.1) 100%); border: 2px solid rgba(138,43,226,0.4);">
+              <h3 class="font-semibold mb-3 tracking-wider glow-yellow">RECORD YOUR TRANSMISSIONS</h3>
+              <p class="text-purple-400 text-sm mb-4">Document all that you perceived—colors, forms, textures, emotions...</p>
+              <textarea
+                placeholder="I perceived..."
+                class="input-cosmic h-40 resize-none"
+                ${myData?.impressions ? 'disabled' : ''}
+                oninput="state.impressions = this.value;"
+              >${state.impressions}</textarea>
+              ${!myData?.impressions ? `
+                <button onclick="submitImpressions()" ${!state.impressions.trim() ? 'disabled' : ''} class="btn-cosmic mt-4">
+                  ◈ TRANSMIT IMPRESSIONS ◈
+                </button>
+              ` : `
+                <p class="mt-4 text-center tracking-widest glow-cyan" style="color: #06ffa5;">✧ TRANSMISSION RECEIVED ✧</p>
+              `}
+            </div>
+          `;
+          
+          // Status
+          content += `<div class="flex gap-4 mb-6">`;
+          players.forEach(p => {
+            content += `
+              <div class="flex-1 p-4 text-center" style="background: linear-gradient(to bottom, ${p.impressions ? 'rgba(6,255,165,0.2)' : 'rgba(138,43,226,0.2)'}, transparent); border-top: 3px solid ${p.impressions ? '#06ffa5' : '#8338ec'};">
+                <p class="font-semibold tracking-wider">${p.name}</p>
+                <p class="text-xs tracking-widest mt-1" style="color: ${p.impressions ? '#06ffa5' : '#8338ec'};">
+                  ${p.impressions ? '◈ TRANSMITTED ◈' : '◌ RECEIVING... ◌'}
+                </p>
+              </div>
+            `;
+          });
+          content += `</div>`;
+        }
+
+        // Reveal Phase
+        if (state.sessionData?.phase === 'reveal') {
+          content += `
+            <div class="relative p-8 text-center mb-6" style="background: radial-gradient(ellipse at center, rgba(255,190,11,0.2) 0%, transparent 70%); border: 2px solid #ffbe0b; box-shadow: 0 0 40px rgba(255,190,11,0.2);">
+              <div class="text-6xl mb-4" style="animation: pulse-glow 1.5s ease-in-out infinite; color: #ffbe0b;">✧</div>
+              <h2 class="text-2xl tracking-wider mb-4 glow-yellow">THE VEIL MAY BE LIFTED</h2>
+              <p class="text-purple-300 mb-6">Both voyagers have transmitted. Ready to peer into truth?</p>
+              <button onclick="revealTargets()" class="btn-cosmic" style="background: linear-gradient(to right, #ff006e, #ffbe0b, #06ffa5); max-width: 280px; margin: 0 auto;">
+                ⬡ REVEAL THE TRUTH ⬡
+              </button>
+            </div>
+          `;
+        }
+
+        // Revealed
+        if (state.sessionData?.phase === 'revealed') {
+          content += `
+            <div class="text-center mb-8">
+              <div class="text-5xl mb-4 shimmer-text">✧ ☉ ✧</div>
+              <h2 class="text-3xl tracking-wider glow-yellow" style="color: #ffbe0b;">REVELATION</h2>
+            </div>
+          `;
+          
+          players.forEach(p => {
+            const viewer = players.find(v => v.name !== p.name);
+            content += `
+              <div class="mb-6" style="background: linear-gradient(135deg, rgba(138,43,226,0.2) 0%, rgba(0,0,0,0.95) 100%); border: 1px solid rgba(138,43,226,0.4);">
+                <div class="px-6 py-3" style="background: linear-gradient(to right, rgba(255,0,110,0.3), rgba(138,43,226,0.3)); border-bottom: 1px solid rgba(138,43,226,0.4);">
+                  <p class="font-semibold tracking-wider text-purple-300">${p.name}'s Target</p>
+                  <p class="text-xs mono text-purple-500">FREQ: ${p.targetId}</p>
+                </div>
+                <div class="p-6 space-y-4">
+                  <div>
+                    <p class="text-xs tracking-widest text-purple-500 mb-2">THE TRUE TARGET:</p>
+                    <p class="text-lg glow-cyan" style="color: #06ffa5;">${p.target}</p>
+                  </div>
+                  <div class="pt-4" style="border-top: 1px solid rgba(138,43,226,0.3);">
+                    <p class="text-xs tracking-widest text-purple-500 mb-2">${viewer?.name}'s VISION:</p>
+                    <p class="italic glow-yellow" style="color: #ffbe0b;">"${viewer?.impressions}"</p>
+                  </div>
+                </div>
+              </div>
+            `;
+          });
+          
+          content += `
+            <div class="p-6 mb-6" style="background: linear-gradient(to bottom, rgba(0,255,165,0.1), transparent); border: 1px solid rgba(0,255,165,0.3);">
+              <h3 class="font-semibold mb-3 tracking-wider text-center glow-cyan" style="color: #06ffa5;">☽ ANALYSIS GUIDANCE ☾</h3>
+              <ul class="text-sm text-purple-300 space-y-2">
+                <li>• Seek resonance in colors, forms, textures, emotions</li>
+                <li>• Consider metaphorical correspondences</li>
+                <li>• Note any surprisingly specific correlations</li>
+                <li>• Discuss which visions felt most vivid</li>
+              </ul>
+            </div>
+            
+            <button onclick="resetSession()" class="w-full py-3 bg-gray-800 hover:bg-gray-700 text-white tracking-widest transition-all cursor-pointer border border-gray-600">
+              ◈ BEGIN NEW JOURNEY ◈
+            </button>
+          `;
+        }
+        
+        app.innerHTML = `<div class="max-w-2xl mx-auto pt-8 px-6 pb-12">${content}</div>`;
+      }
+    }
+
+    // Initial render
+    render();
+  </script>
+</body>
+</html>
